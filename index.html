@@ -102,6 +102,29 @@
     .card h2 { margin: 0 0 8px; font-size: clamp(1.6rem, 5vw, 2.4rem); letter-spacing: -.05em; }
     .card p { margin: 0 0 14px; color: #c1ccda; line-height: 1.55; }
 
+    .mode-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 15px 0 0;
+    }
+
+    .mode-button {
+      padding: 8px 15px;
+      border: 1px solid #ffffff25;
+      background: #ffffff10;
+      color: #e7edf5;
+      box-shadow: none;
+    }
+
+    .mode-button[aria-pressed="true"] {
+      border-color: #ff9a45;
+      background: #ff9a45;
+      color: #24170c;
+    }
+
+    .mode-button:active { box-shadow: none; }
+
     .control-list {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -109,6 +132,8 @@
       margin: 18px 0 22px;
       text-align: left;
     }
+
+    .control-list[hidden] { display: none; }
 
     .control {
       padding: 10px 12px;
@@ -185,7 +210,7 @@
       .court-wrap { border-radius: 15px; }
       .control-list { gap: 6px; }
       .control { padding: 8px; font-size: .75rem; }
-      canvas { height: min(390px, 70vh); aspect-ratio: auto; }
+      canvas { height: min(460px, 76vh); aspect-ratio: auto; }
     }
   </style>
 </head>
@@ -194,7 +219,7 @@
     <header>
       <div>
         <h1>HOOP <span>DREAMS</span></h1>
-        <p class="tagline">1v1 arcade basketball · same-device multiplayer</p>
+        <p class="tagline">1v1 arcade basketball · play a friend or the bot</p>
       </div>
       <div class="scoreboard" aria-label="Game score">
         <div class="stat"><small>BLUE</small><strong id="p1-score">0</strong></div>
@@ -203,18 +228,26 @@
       </div>
     </header>
 
-    <section class="court-wrap" aria-label="Two-player basketball game">
-      <canvas id="court" aria-label="Basketball court for two local players"></canvas>
+    <section class="court-wrap" aria-label="Basketball game">
+      <canvas id="court" aria-label="Basketball court"></canvas>
       <div class="message" id="message" role="status" aria-live="polite"></div>
       <div class="overlay" id="overlay">
         <div class="card">
-          <h2 id="overlay-title">Who's got next?</h2>
+          <h2 id="overlay-title">Pick your game</h2>
           <p id="overlay-copy">Challenge a friend on the same keyboard. Get the ball, get open, and shoot at the other player's basket.</p>
-          <div class="control-list">
+          <div class="mode-buttons" role="group" aria-label="Game mode">
+            <button type="button" class="mode-button" id="mode-local" aria-pressed="true">2 Players</button>
+            <button type="button" class="mode-button" id="mode-bot" aria-pressed="false">Vs Bot</button>
+          </div>
+          <div class="control-list" id="local-controls">
             <div class="control"><strong>🔵 Blue player</strong><kbd>W A S D</kbd> move<br><kbd>Space</kbd> shoot</div>
             <div class="control"><strong>🟠 Orange player</strong><kbd>Arrow keys</kbd> move<br><kbd>Enter</kbd> shoot</div>
           </div>
-          <p>Bump into the ball carrier to steal. Score the most before time runs out to win!</p>
+          <div class="control-list" id="bot-controls" hidden>
+            <div class="control"><strong>🔵 You</strong><kbd>W A S D</kbd> move<br><kbd>Space</kbd> shoot</div>
+            <div class="control"><strong>🟠 Bot</strong>Moves and shoots automatically</div>
+          </div>
+          <p id="mode-tip">Bump into the ball carrier to steal. Shoot beyond the arc for 3 points!</p>
           <button id="start">Start 1v1</button>
         </div>
       </div>
@@ -237,12 +270,18 @@
       const overlayCopy = document.querySelector("#overlay-copy");
       const startButton = document.querySelector("#start");
       const message = document.querySelector("#message");
+      const localModeButton = document.querySelector("#mode-local");
+      const botModeButton = document.querySelector("#mode-bot");
+      const localControls = document.querySelector("#local-controls");
+      const botControls = document.querySelector("#bot-controls");
+      const modeTip = document.querySelector("#mode-tip");
       const keys = new Set();
       const state = {
         width: 0, height: 0, dpr: 1,
         p1: null, p2: null, ball: null, holder: null,
         score1: 0, score2: 0, seconds: 60, elapsed: 0,
-        playing: false, lastFrame: 0, stealReady: 0, messageTimer: 0
+        playing: false, lastFrame: 0, stealReady: 0, botShotReady: 0,
+        mode: "local", messageTimer: 0
       };
 
       function makePlayer(team, x, y, facing) {
@@ -322,6 +361,19 @@
         ctx.beginPath();
         ctx.arc(w * .5, h * .5, h * .14, 0, Math.PI * 2);
         ctx.stroke();
+
+        ctx.strokeStyle = "#f5e4bd8c";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 6]);
+        for (const team of ["blue", "orange"]) {
+          const target = hoop(team);
+          ctx.beginPath();
+          ctx.ellipse(target.x, target.y, w * .43, h * .43, 0,
+            team === "orange" ? -Math.PI / 2 : Math.PI / 2,
+            team === "orange" ? Math.PI / 2 : Math.PI * 1.5);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
 
         for (const side of ["left", "right"]) {
           const x = side === "left" ? w * .06 : w * .94;
@@ -442,6 +494,22 @@
         state.messageTimer = setTimeout(() => message.classList.remove("show"), 950);
       }
 
+      function selectMode(mode) {
+        state.mode = mode;
+        const againstBot = mode === "bot";
+        localModeButton.setAttribute("aria-pressed", String(!againstBot));
+        botModeButton.setAttribute("aria-pressed", String(againstBot));
+        localControls.hidden = againstBot;
+        botControls.hidden = !againstBot;
+        overlayCopy.textContent = againstBot
+          ? "Take on the orange bot. Move around the court, steal the ball, and shoot at the other basket."
+          : "Challenge a friend on the same keyboard. Get the ball, get open, and shoot at the other player's basket.";
+        modeTip.textContent = againstBot
+          ? "The bot moves and shoots on its own. Shoot beyond the arc for 3 points!"
+          : "Bump into the ball carrier to steal. Shoot beyond the arc for 3 points!";
+        startButton.textContent = againstBot ? "Start vs bot" : "Start 1v1";
+      }
+
       function setPossession(player, callout) {
         state.holder = player;
         state.ball.air = false;
@@ -460,6 +528,7 @@
         const dy = target.y - player.y;
         const distance = Math.hypot(dx, dy);
         const maxRange = state.width * .66;
+        const points = distance >= state.width * .43 ? 3 : 2;
         const missOffset = distance > maxRange
           ? Math.min(state.height * .2, state.height * .075 + (distance - maxRange) * .55)
           : 0;
@@ -477,42 +546,72 @@
         state.ball.air = true;
         state.ball.shooter = player;
         state.ball.canScore = distance <= maxRange;
+        state.ball.points = points;
         state.holder = null;
       }
 
-      function awardBasket(player) {
+      function awardBasket(player, points) {
         if (player === state.p1) {
-          state.score1 += 2;
+          state.score1 += points;
           p1ScoreEl.textContent = state.score1;
-          showMessage("BLUE SCORES! +2");
+          showMessage(`BLUE SCORES! +${points}`);
           setPossession(state.p2);
         } else {
-          state.score2 += 2;
+          state.score2 += points;
           p2ScoreEl.textContent = state.score2;
-          showMessage("ORANGE SCORES! +2");
+          showMessage(`ORANGE SCORES! +${points}`);
           setPossession(state.p1);
         }
       }
 
-      function movePlayer(player, directions, dt) {
-        let x = Number(keys.has(directions.right)) - Number(keys.has(directions.left));
-        let y = Number(keys.has(directions.down)) - Number(keys.has(directions.up));
+      function movePlayerVector(player, x, y, dt, speedFactor = 1) {
         const length = Math.hypot(x, y);
         if (length) {
           x /= length;
           y /= length;
           player.facing = Math.atan2(y, x);
         }
-        const speed = state.width * .42;
+        const speed = state.width * .42 * speedFactor;
         player.x += x * speed * dt;
         player.y += y * speed * dt;
         player.x = Math.max(state.width * .035 + player.r, Math.min(state.width * .965 - player.r, player.x));
         player.y = Math.max(state.height * .08 + player.r, Math.min(state.height * .92 - player.r, player.y));
       }
 
+      function movePlayer(player, directions, dt) {
+        const x = Number(keys.has(directions.right)) - Number(keys.has(directions.left));
+        const y = Number(keys.has(directions.down)) - Number(keys.has(directions.up));
+        movePlayerVector(player, x, y, dt);
+      }
+
+      function updateBot(dt) {
+        const bot = state.p2;
+        if (state.holder === bot) {
+          const target = hoop(bot.team);
+          const attackSpot = {
+            x: target.x + state.width * .5,
+            y: state.p1.y >= state.height * .5 ? state.height * .32 : state.height * .68
+          };
+          movePlayerVector(bot, attackSpot.x - bot.x, attackSpot.y - bot.y, dt, .86);
+          if (Math.hypot(attackSpot.x - bot.x, attackSpot.y - bot.y) < state.width * .035 &&
+              state.elapsed >= state.botShotReady) {
+            state.botShotReady = state.elapsed + 1.5;
+            shoot(bot);
+          }
+          return;
+        }
+
+        const target = state.holder === state.p1 ? state.p1 : state.ball;
+        movePlayerVector(bot, target.x - bot.x, target.y - bot.y, dt, state.ball.air ? .96 : .88);
+      }
+
       function updatePlayers(dt) {
         movePlayer(state.p1, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" }, dt);
-        movePlayer(state.p2, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }, dt);
+        if (state.mode === "bot") {
+          updateBot(dt);
+        } else {
+          movePlayer(state.p2, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }, dt);
+        }
         const dx = state.p2.x - state.p1.x;
         const dy = state.p2.y - state.p1.y;
         const distance = Math.hypot(dx, dy);
@@ -557,7 +656,7 @@
         const target = hoop(ball.shooter.team);
         const hoopRadius = state.height * .035;
         if (ball.canScore && Math.hypot(ball.x - target.x, ball.y - target.y) < hoopRadius) {
-          awardBasket(ball.shooter);
+          awardBasket(ball.shooter, ball.points);
           return;
         }
 
@@ -581,10 +680,14 @@
         state.playing = false;
         if (state.score1 === state.score2) {
           overlayTitle.textContent = "It's a tie!";
+        } else if (state.mode === "bot") {
+          overlayTitle.textContent = state.score1 > state.score2 ? "You beat the bot!" : "The bot wins this round!";
         } else {
           overlayTitle.textContent = state.score1 > state.score2 ? "Blue takes the win!" : "Orange takes the win!";
         }
-        overlayCopy.textContent = `Final score: Blue ${state.score1} – ${state.score2} Orange. Run it back?`;
+        overlayCopy.textContent = state.mode === "bot"
+          ? `Final score: You ${state.score1} – ${state.score2} Bot. Run it back?`
+          : `Final score: Blue ${state.score1} – ${state.score2} Orange. Run it back?`;
         startButton.textContent = "Play again";
         overlay.hidden = false;
       }
@@ -619,11 +722,14 @@
         keys.add(event.code);
         if (event.repeat || !state.playing) return;
         if (event.code === "Space") shoot(state.p1);
-        if (event.code === "Enter") shoot(state.p2);
+        if (event.code === "Enter" && state.mode === "local") shoot(state.p2);
       });
 
       window.addEventListener("keyup", event => keys.delete(event.code));
       window.addEventListener("blur", () => keys.clear());
+
+      localModeButton.addEventListener("click", () => selectMode("local"));
+      botModeButton.addEventListener("click", () => selectMode("bot"));
 
       startButton.addEventListener("click", () => {
         keys.clear();
@@ -632,6 +738,7 @@
         state.seconds = 60;
         state.elapsed = 0;
         state.stealReady = 0;
+        state.botShotReady = 0;
         p1ScoreEl.textContent = "0";
         p2ScoreEl.textContent = "0";
         timeEl.textContent = "60";
@@ -642,6 +749,7 @@
         draw();
       });
 
+      selectMode("local");
       window.addEventListener("resize", resize);
       resize();
       requestAnimationFrame(frame);
