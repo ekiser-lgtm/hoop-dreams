@@ -2,7 +2,7 @@
 
 A two-player basketball game for people sharing one keyboard.
 
-Play it online: <https://ekiser-lgtm.github.io/hoop-dreams/>
+To publish the website, open **Settings → Pages**, choose **GitHub Actions** as the build source, then run the **Deploy GitHub Pages** workflow from the Actions tab.
 
 ## Controls
 
