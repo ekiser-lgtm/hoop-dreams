@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Hoop Dreams — 1v1 Basketball</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-rounded, "Segoe UI", system-ui, sans-serif;
+      background: #101a2b;
+      color: #f7f7f2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 26px 18px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 50% 0%, #243754 0, transparent 55%),
+        #101a2b;
+    }
+
+    main { width: min(940px, 100%); }
+
+    header {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0 2px 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 5vw, 2.6rem);
+      letter-spacing: -.06em;
+      line-height: 1;
+    }
+
+    h1 span { color: #ff9a45; }
+    .tagline { margin: 8px 0 0; color: #aab8ca; font-size: .92rem; }
+
+    .scoreboard { display: flex; gap: 9px; flex-shrink: 0; }
+
+    .stat {
+      min-width: 76px;
+      padding: 8px 13px;
+      border: 1px solid #ffffff17;
+      border-radius: 13px;
+      background: #ffffff0b;
+      text-align: center;
+    }
+
+    .stat small {
+      display: block;
+      color: #aab8ca;
+      font-size: .63rem;
+      font-weight: 850;
+      letter-spacing: .11em;
+    }
+
+    .stat strong { font-size: 1.28rem; }
+    #p1-score { color: #64d8f6; }
+    #p2-score { color: #ff8e69; }
+
+    .court-wrap {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #ffffff20;
+      border-radius: 22px;
+      background: #254c43;
+      box-shadow: 0 25px 70px #0005;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding: 18px;
+      background: #101a2bcc;
+      backdrop-filter: blur(5px);
+      text-align: center;
+    }
+
+    .overlay[hidden] { display: none; }
+    .card { max-width: 440px; }
+    .card h2 { margin: 0 0 8px; font-size: clamp(1.6rem, 5vw, 2.4rem); letter-spacing: -.05em; }
+    .card p { margin: 0 0 14px; color: #c1ccda; line-height: 1.55; }
+
+    .control-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 18px 0 22px;
+      text-align: left;
+    }
+
+    .control {
+      padding: 10px 12px;
+      border: 1px solid #ffffff1a;
+      border-radius: 12px;
+      background: #ffffff0b;
+      color: #dce5ef;
+      font-size: .82rem;
+      line-height: 1.5;
+    }
+
+    .control strong { display: block; color: white; }
+
+    kbd {
+      border: 1px solid #ffffff36;
+      border-radius: 5px;
+      padding: 1px 5px;
+      background: #ffffff14;
+      color: white;
+      font: inherit;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 24px;
+      background: #ff9a45;
+      color: #24170c;
+      font: inherit;
+      font-weight: 850;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #c96725;
+      transition: transform .12s, filter .12s;
+    }
+
+    button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    button:active { transform: translateY(3px); box-shadow: 0 2px 0 #c96725; }
+    button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+
+    .message {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      padding: 8px 15px;
+      background: #101a2be8;
+      font-weight: 850;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .16s;
+      white-space: nowrap;
+    }
+
+    .message.show { opacity: 1; }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 12px 5px 0;
+      color: #aab8ca;
+      font-size: .82rem;
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 18px 10px; }
+      header { align-items: start; flex-direction: column; }
+      .scoreboard { width: 100%; }
+      .stat { flex: 1; }
+      footer { font-size: .73rem; }
+      .court-wrap { border-radius: 15px; }
+      .control-list { gap: 6px; }
+      .control { padding: 8px; font-size: .75rem; }
+      canvas { height: min(390px, 70vh); aspect-ratio: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>HOOP <span>DREAMS</span></h1>
+        <p class="tagline">1v1 arcade basketball · same-device multiplayer</p>
+      </div>
+      <div class="scoreboard" aria-label="Game score">
+        <div class="stat"><small>BLUE</small><strong id="p1-score">0</strong></div>
+        <div class="stat"><small>TIME</small><strong id="time">60</strong></div>
+        <div class="stat"><small>ORANGE</small><strong id="p2-score">0</strong></div>
+      </div>
+    </header>
+
+    <section class="court-wrap" aria-label="Two-player basketball game">
+      <canvas id="court" aria-label="Basketball court for two local players"></canvas>
+      <div class="message" id="message" role="status" aria-live="polite"></div>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <h2 id="overlay-title">Who's got next?</h2>
+          <p id="overlay-copy">Challenge a friend on the same keyboard. Get the ball, get open, and shoot at the other player's basket.</p>
+          <div class="control-list">
+            <div class="control"><strong>🔵 Blue player</strong><kbd>W A S D</kbd> move<br><kbd>Space</kbd> shoot</div>
+            <div class="control"><strong>🟠 Orange player</strong><kbd>Arrow keys</kbd> move<br><kbd>Enter</kbd> shoot</div>
+          </div>
+          <p>Bump into the ball carrier to steal. Score the most before time runs out to win!</p>
+          <button id="start">Start 1v1</button>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <span>Blue shoots right · Orange shoots left</span>
+      <span>Get close to the other player to steal 🏀</span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector("#court");
+      const ctx = canvas.getContext("2d");
+      const p1ScoreEl = document.querySelector("#p1-score");
+      const p2ScoreEl = document.querySelector("#p2-score");
+      const timeEl = document.querySelector("#time");
+      const overlay = document.querySelector("#overlay");
+      const overlayTitle = document.querySelector("#overlay-title");
+      const overlayCopy = document.querySelector("#overlay-copy");
+      const startButton = document.querySelector("#start");
+      const message = document.querySelector("#message");
+      const keys = new Set();
+      const state = {
+        width: 0, height: 0, dpr: 1,
+        p1: null, p2: null, ball: null, holder: null,
+        score1: 0, score2: 0, seconds: 60, elapsed: 0,
+        playing: false, lastFrame: 0, stealReady: 0, messageTimer: 0
+      };
+
+      function makePlayer(team, x, y, facing) {
+        return { team, x, y, vx: 0, vy: 0, facing, r: Math.max(14, state.width * .024) };
+      }
+
+      function setStartingPositions() {
+        state.p1 = makePlayer("blue", state.width * .24, state.height * .5, 0);
+        state.p2 = makePlayer("orange", state.width * .76, state.height * .5, Math.PI);
+        state.holder = state.p1;
+        state.ball = { x: 0, y: 0, vx: 0, vy: 0, r: Math.max(7, state.width * .012), air: false, shooter: null };
+        followBall();
+      }
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const oldWidth = state.width;
+        const oldHeight = state.height;
+        state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.width = rect.width;
+        state.height = rect.height;
+        canvas.width = Math.round(rect.width * state.dpr);
+        canvas.height = Math.round(rect.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        if (!state.p1 || !oldWidth || !oldHeight) {
+          setStartingPositions();
+        } else {
+          for (const player of [state.p1, state.p2]) {
+            player.x *= state.width / oldWidth;
+            player.y *= state.height / oldHeight;
+            player.r = Math.max(14, state.width * .024);
+          }
+          state.ball.r = Math.max(7, state.width * .012);
+          if (state.holder) followBall();
+        }
+        draw();
+      }
+
+      function hoop(team) {
+        return { x: team === "blue" ? state.width * .94 : state.width * .06, y: state.height * .5 };
+      }
+
+      function followBall() {
+        if (!state.holder || !state.ball) return;
+        const offset = state.holder.r * 1.3;
+        state.ball.x = state.holder.x + Math.cos(state.holder.facing) * offset;
+        state.ball.y = state.holder.y + Math.sin(state.holder.facing) * offset;
+        state.ball.vx = 0;
+        state.ball.vy = 0;
+        state.ball.air = false;
+      }
+
+      function roundedRect(x, y, width, height, radius) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+      }
+
+      function drawCourt() {
+        const w = state.width, h = state.height;
+        ctx.fillStyle = "#28624f";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.globalAlpha = .12;
+        for (let i = 0; i < 12; i++) {
+          ctx.fillStyle = i % 2 ? "#102f2e" : "#b2cb86";
+          ctx.fillRect(i * w / 12, 0, w / 12, h);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = "#f5e4bdc9";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(w * .025, h * .06, w * .95, h * .88);
+        ctx.beginPath();
+        ctx.moveTo(w * .5, h * .06);
+        ctx.lineTo(w * .5, h * .94);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(w * .5, h * .5, h * .14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        for (const side of ["left", "right"]) {
+          const x = side === "left" ? w * .06 : w * .94;
+          const sign = side === "left" ? 1 : -1;
+          ctx.fillStyle = "#d4bd8742";
+          ctx.fillRect(side === "left" ? w * .025 : w * .79, h * .34, w * .18, h * .32);
+          ctx.strokeStyle = "#f5e4bdc9";
+          ctx.beginPath();
+          ctx.moveTo(side === "left" ? w * .205 : w * .795, h * .34);
+          ctx.lineTo(side === "left" ? w * .205 : w * .795, h * .66);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(side === "left" ? w * .205 : w * .795, h * .5, h * .16,
+            side === "left" ? -Math.PI / 2 : Math.PI / 2,
+            side === "left" ? Math.PI / 2 : Math.PI * 1.5);
+          ctx.stroke();
+
+          ctx.fillStyle = "#f3eee1";
+          ctx.fillRect(x - sign * w * .018, h * .43, sign * w * .036, h * .14);
+          ctx.strokeStyle = "#ff7548";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(x, h * .5, h * .035, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#ffe6c0a8";
+          ctx.beginPath();
+          ctx.moveTo(x - h * .025, h * .51);
+          ctx.lineTo(x - h * .015, h * .57);
+          ctx.lineTo(x + h * .015, h * .57);
+          ctx.lineTo(x + h * .025, h * .51);
+          ctx.stroke();
+        }
+      }
+
+      function drawPlayer(player, number) {
+        const isBlue = player.team === "blue";
+        const color = isBlue ? "#35bfe5" : "#ff805b";
+        const dark = isBlue ? "#167a9b" : "#b94436";
+        const r = player.r;
+
+        ctx.fillStyle = "#071a1a55";
+        ctx.beginPath();
+        ctx.ellipse(player.x + 2, player.y + r * .8, r * 1.05, r * .43, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff4";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = dark;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, r * .66, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = `900 ${Math.max(11, r * .75)}px system-ui`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(number, player.x, player.y + 1);
+
+        ctx.fillStyle = "#fff";
+        ctx.beginPath();
+        ctx.arc(player.x + Math.cos(player.facing) * r * .83,
+          player.y + Math.sin(player.facing) * r * .83, Math.max(2, r * .13), 0, Math.PI * 2);
+        ctx.fill();
+
+        if (state.holder === player) {
+          ctx.strokeStyle = "#fff8";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.arc(player.x, player.y, r + 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      function drawBall() {
+        const ball = state.ball;
+        const r = ball.r;
+        ctx.fillStyle = "#09171655";
+        ctx.beginPath();
+        ctx.ellipse(ball.x + 3, ball.y + r * .7, r * 1.15, r * .46, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f28a32";
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#613718";
+        ctx.lineWidth = Math.max(1.5, r * .1);
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, r * .95, 0, Math.PI * 2);
+        ctx.moveTo(ball.x - r, ball.y);
+        ctx.quadraticCurveTo(ball.x, ball.y - r * .25, ball.x + r, ball.y);
+        ctx.moveTo(ball.x, ball.y - r);
+        ctx.quadraticCurveTo(ball.x - r * .25, ball.y, ball.x, ball.y + r);
+        ctx.stroke();
+      }
+
+      function draw() {
+        if (!state.width || !state.height) return;
+        ctx.clearRect(0, 0, state.width, state.height);
+        drawCourt();
+        drawPlayer(state.p1, "1");
+        drawPlayer(state.p2, "2");
+        drawBall();
+      }
+
+      function showMessage(text) {
+        message.textContent = text;
+        message.classList.add("show");
+        clearTimeout(state.messageTimer);
+        state.messageTimer = setTimeout(() => message.classList.remove("show"), 950);
+      }
+
+      function setPossession(player, callout) {
+        state.holder = player;
+        state.ball.air = false;
+        state.ball.shooter = null;
+        followBall();
+        if (callout) showMessage(callout);
+      }
+
+      function shoot(player) {
+        if (!state.playing || state.holder !== player) {
+          if (state.playing) showMessage(state.holder ? "Get the ball first!" : "Go grab the ball!");
+          return;
+        }
+        const target = hoop(player.team);
+        const dx = target.x - player.x;
+        const dy = target.y - player.y;
+        const distance = Math.hypot(dx, dy);
+        const maxRange = state.width * .66;
+        const missOffset = distance > maxRange
+          ? Math.min(state.height * .2, state.height * .075 + (distance - maxRange) * .55)
+          : 0;
+        const missDirection = player.y < state.height * .5 ? 1 : -1;
+        const aimY = target.y + missOffset * missDirection;
+        const aimX = target.x;
+        const aimDx = aimX - player.x;
+        const aimDy = aimY - player.y;
+        const aimLength = Math.hypot(aimDx, aimDy) || 1;
+        const speed = state.width * .7;
+        state.ball.x = player.x + aimDx / aimLength * player.r * 1.7;
+        state.ball.y = player.y + aimDy / aimLength * player.r * 1.7;
+        state.ball.vx = aimDx / aimLength * speed;
+        state.ball.vy = aimDy / aimLength * speed;
+        state.ball.air = true;
+        state.ball.shooter = player;
+        state.ball.canScore = distance <= maxRange;
+        state.holder = null;
+      }
+
+      function awardBasket(player) {
+        if (player === state.p1) {
+          state.score1 += 2;
+          p1ScoreEl.textContent = state.score1;
+          showMessage("BLUE SCORES! +2");
+          setPossession(state.p2);
+        } else {
+          state.score2 += 2;
+          p2ScoreEl.textContent = state.score2;
+          showMessage("ORANGE SCORES! +2");
+          setPossession(state.p1);
+        }
+      }
+
+      function movePlayer(player, directions, dt) {
+        let x = Number(keys.has(directions.right)) - Number(keys.has(directions.left));
+        let y = Number(keys.has(directions.down)) - Number(keys.has(directions.up));
+        const length = Math.hypot(x, y);
+        if (length) {
+          x /= length;
+          y /= length;
+          player.facing = Math.atan2(y, x);
+        }
+        const speed = state.width * .42;
+        player.x += x * speed * dt;
+        player.y += y * speed * dt;
+        player.x = Math.max(state.width * .035 + player.r, Math.min(state.width * .965 - player.r, player.x));
+        player.y = Math.max(state.height * .08 + player.r, Math.min(state.height * .92 - player.r, player.y));
+      }
+
+      function updatePlayers(dt) {
+        movePlayer(state.p1, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" }, dt);
+        movePlayer(state.p2, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }, dt);
+        const dx = state.p2.x - state.p1.x;
+        const dy = state.p2.y - state.p1.y;
+        const distance = Math.hypot(dx, dy);
+        const minDistance = state.p1.r + state.p2.r;
+        if (distance < minDistance && distance > 0) {
+          const nx = dx / distance, ny = dy / distance;
+          if (state.holder && state.elapsed >= state.stealReady) {
+            const thief = state.holder === state.p1 ? state.p2 : state.p1;
+            setPossession(thief, thief === state.p1 ? "BLUE STEALS!" : "ORANGE STEALS!");
+            state.stealReady = state.elapsed + 1.1;
+          }
+          const overlap = (minDistance - distance) / 2;
+          state.p1.x -= nx * overlap;
+          state.p1.y -= ny * overlap;
+          state.p2.x += nx * overlap;
+          state.p2.y += ny * overlap;
+        }
+        if (state.holder) followBall();
+      }
+
+      function updateBall(dt) {
+        const ball = state.ball;
+        if (state.holder) return;
+        if (!ball.air) {
+          for (const player of [state.p1, state.p2]) {
+            if (Math.hypot(ball.x - player.x, ball.y - player.y) < player.r + ball.r + 10) {
+              setPossession(player, player === state.p1 ? "BLUE GETS THE REBOUND!" : "ORANGE GETS THE REBOUND!");
+              return;
+            }
+          }
+          return;
+        }
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+
+        const defender = ball.shooter === state.p1 ? state.p2 : state.p1;
+        if (Math.hypot(ball.x - defender.x, ball.y - defender.y) < defender.r + ball.r) {
+          setPossession(defender, defender === state.p1 ? "BLUE BLOCKS IT!" : "ORANGE BLOCKS IT!");
+          return;
+        }
+
+        const target = hoop(ball.shooter.team);
+        const hoopRadius = state.height * .035;
+        if (ball.canScore && Math.hypot(ball.x - target.x, ball.y - target.y) < hoopRadius) {
+          awardBasket(ball.shooter);
+          return;
+        }
+
+        for (const player of [state.p1, state.p2]) {
+          if (Math.hypot(ball.x - player.x, ball.y - player.y) < player.r + ball.r) {
+            setPossession(player, player === ball.shooter ? "REBOUND!" : "STEAL!");
+            return;
+          }
+        }
+
+        if (ball.x < -ball.r || ball.x > state.width + ball.r ||
+            ball.y < -ball.r || ball.y > state.height + ball.r) {
+          ball.air = false;
+          ball.x = Math.max(state.width * .08, Math.min(state.width * .92, ball.x));
+          ball.y = Math.max(state.height * .1, Math.min(state.height * .9, ball.y));
+          showMessage("OUT OF BOUNDS — GET THE BALL!");
+        }
+      }
+
+      function endGame() {
+        state.playing = false;
+        if (state.score1 === state.score2) {
+          overlayTitle.textContent = "It's a tie!";
+        } else {
+          overlayTitle.textContent = state.score1 > state.score2 ? "Blue takes the win!" : "Orange takes the win!";
+        }
+        overlayCopy.textContent = `Final score: Blue ${state.score1} – ${state.score2} Orange. Run it back?`;
+        startButton.textContent = "Play again";
+        overlay.hidden = false;
+      }
+
+      function update(dt) {
+        if (!state.playing) return;
+        state.elapsed += dt;
+        state.seconds -= dt;
+        timeEl.textContent = Math.max(0, Math.ceil(state.seconds));
+        if (state.seconds <= 0) {
+          state.seconds = 0;
+          timeEl.textContent = "0";
+          endGame();
+          return;
+        }
+        updatePlayers(dt);
+        updateBall(dt);
+        draw();
+      }
+
+      function frame(now) {
+        const dt = Math.min((now - (state.lastFrame || now)) / 1000, .04);
+        state.lastFrame = now;
+        update(dt);
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener("keydown", event => {
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
+          event.preventDefault();
+        }
+        keys.add(event.code);
+        if (event.repeat || !state.playing) return;
+        if (event.code === "Space") shoot(state.p1);
+        if (event.code === "Enter") shoot(state.p2);
+      });
+
+      window.addEventListener("keyup", event => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+
+      startButton.addEventListener("click", () => {
+        keys.clear();
+        state.score1 = 0;
+        state.score2 = 0;
+        state.seconds = 60;
+        state.elapsed = 0;
+        state.stealReady = 0;
+        p1ScoreEl.textContent = "0";
+        p2ScoreEl.textContent = "0";
+        timeEl.textContent = "60";
+        setStartingPositions();
+        state.playing = true;
+        overlay.hidden = true;
+        startButton.blur();
+        draw();
+      });
+
+      window.addEventListener("resize", resize);
+      resize();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
