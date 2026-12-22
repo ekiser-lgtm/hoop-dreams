@@ -90,6 +90,18 @@
 
     .exit-practice[hidden] { display: none; }
 
+    .aim-mode-button {
+      position: absolute;
+      z-index: 2;
+      top: 12px;
+      left: 12px;
+      padding: 8px 12px;
+      font-size: .78rem;
+      box-shadow: none;
+    }
+
+    .aim-mode-button[hidden] { display: none; }
+
     canvas {
       display: block;
       width: 100%;
@@ -266,6 +278,7 @@
 
     <section class="court-wrap" aria-label="Basketball game">
       <canvas id="court" aria-label="Basketball court"></canvas>
+      <button type="button" class="mode-button aim-mode-button" id="aim-mode" aria-pressed="false" hidden>Aim: Keyboard</button>
       <button type="button" class="exit-practice" id="exit-practice" hidden>Exit practice</button>
       <div class="message" id="message" role="status" aria-live="polite"></div>
       <div class="overlay" id="overlay">
@@ -282,11 +295,11 @@
             <div class="control"><strong>🟠 Orange</strong>Move: <kbd>↑ ← ↓ →</kbd><br>Aim: <kbd>T</kbd> up, <kbd>F</kbd> left, <kbd>G</kbd> down, <kbd>H</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>T+H</kbd> up-right.<br>Shoot: hold <kbd>Enter</kbd></div>
           </div>
           <div class="control-list" id="bot-controls" hidden>
-            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>I+L</kbd> up-right.<br>Shoot: hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim with the mouse on the court or use <kbd>I J K L</kbd>.<br>Shoot: hold <kbd>Space</kbd></div>
             <div class="control"><strong>🟠 Bot</strong>Aims at the hoop and charges shots automatically</div>
           </div>
           <div class="control-list" id="practice-controls" hidden>
-            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>I+L</kbd> up-right.<br>Shoot: hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim with keyboard or switch to cursor aim using the button on the court.<br>Shoot: hold <kbd>Space</kbd></div>
             <div class="control"><strong>🏀 Practice</strong>No opponent · unlimited time<br>Keep shooting and chase rebounds</div>
           </div>
           <label class="difficulty-control" id="difficulty-control" hidden>
@@ -324,6 +337,7 @@
       const overlayCopy = document.querySelector("#overlay-copy");
       const startButton = document.querySelector("#start");
       const exitPracticeButton = document.querySelector("#exit-practice");
+      const aimModeButton = document.querySelector("#aim-mode");
       const message = document.querySelector("#message");
       const difficultyControl = document.querySelector("#difficulty-control");
       const difficultySelect = document.querySelector("#bot-difficulty");
@@ -340,7 +354,8 @@
         p1: null, p2: null, ball: null, holder: null,
         score1: 0, score2: 0, seconds: 60, elapsed: 0,
         playing: false, lastFrame: 0, stealReady: 0, botShotReady: 0,
-        mode: "local", difficulty: "medium", messageTimer: 0
+        mode: "local", difficulty: "medium", practiceAimMode: "keyboard",
+        pointerX: null, pointerY: null, messageTimer: 0
       };
       const botSettings = {
         easy: { speed: .72, charge: .48, aimError: .24 },
@@ -614,6 +629,9 @@
         botControls.hidden = !againstBot;
         practiceControls.hidden = !practice;
         difficultyControl.hidden = !againstBot;
+        aimModeButton.hidden = !practice || !state.playing;
+        aimModeButton.textContent = `Aim: ${state.practiceAimMode === "cursor" ? "Cursor" : "Keyboard"}`;
+        aimModeButton.setAttribute("aria-pressed", String(state.practiceAimMode === "cursor"));
         p1Label.textContent = practice ? "BUCKETS" : againstBot ? "YOU" : "BLUE";
         p2Label.textContent = againstBot ? "BOT" : "ORANGE";
         p2Stat.hidden = practice;
@@ -625,9 +643,9 @@
             ? "Practice on your own with no opponent and no timer. Keep shooting and grab your rebounds."
             : "Challenge a friend on the same keyboard. Each player has separate movement and aim keys.";
         modeTip.textContent = againstBot
-          ? "Movement never changes aim. I/K aim up/down, J/L left/right; combine two keys for diagonals."
+          ? "Move the mouse on the court to aim, or use I/J/K/L. Movement keys never change aim."
           : practice
-            ? "Movement never changes aim. I/K aim up/down, J/L left/right; combine two keys for diagonals."
+            ? "Use the Aim button on the court to switch between keyboard and cursor aiming."
             : "Movement never changes aim. Blue uses IJKL; Orange uses TFGH. Combine two aim keys for diagonals.";
         startButton.textContent = againstBot ? "Start vs bot" : practice ? "Start practice" : "Start 1v1";
       }
@@ -764,6 +782,26 @@
         if (x || y) player.facing = Math.atan2(y, x);
       }
 
+      function updateCursorAim() {
+        if (state.pointerX === null || state.pointerY === null || state.holder !== state.p1) return;
+        const rect = canvas.getBoundingClientRect();
+        state.p1.facing = Math.atan2(
+          state.pointerY - rect.top - state.p1.y,
+          state.pointerX - rect.left - state.p1.x
+        );
+        followBall();
+      }
+
+      canvas.addEventListener("pointermove", event => {
+        const cursorAiming = state.mode === "bot" ||
+          (state.mode === "practice" && state.practiceAimMode === "cursor");
+        if (!state.playing || !cursorAiming || state.holder !== state.p1) return;
+        state.pointerX = event.clientX;
+        state.pointerY = event.clientY;
+        updateCursorAim();
+        draw();
+      });
+
       function updateBot(dt) {
         const bot = state.p2;
         if (state.holder === bot) {
@@ -794,7 +832,10 @@
 
       function updatePlayers(dt) {
         movePlayer(state.p1, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" }, dt);
-        aimPlayer(state.p1, { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL" });
+        const cursorAiming = state.mode === "bot" ||
+          (state.mode === "practice" && state.practiceAimMode === "cursor");
+        if (cursorAiming) updateCursorAim();
+        else aimPlayer(state.p1, { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL" });
         if (state.mode === "practice") {
           if (state.holder) followBall();
           return;
@@ -973,6 +1014,11 @@
       localModeButton.addEventListener("click", () => selectMode("local"));
       botModeButton.addEventListener("click", () => selectMode("bot"));
       practiceModeButton.addEventListener("click", () => selectMode("practice"));
+      aimModeButton.addEventListener("click", () => {
+        state.practiceAimMode = state.practiceAimMode === "keyboard" ? "cursor" : "keyboard";
+        aimModeButton.textContent = `Aim: ${state.practiceAimMode === "cursor" ? "Cursor" : "Keyboard"}`;
+        aimModeButton.setAttribute("aria-pressed", String(state.practiceAimMode === "cursor"));
+      });
       exitPracticeButton.addEventListener("click", () => {
         state.playing = false;
         keys.clear();
@@ -1009,6 +1055,7 @@
         state.playing = true;
         overlay.hidden = true;
         exitPracticeButton.hidden = state.mode !== "practice";
+        aimModeButton.hidden = state.mode !== "practice";
         startButton.blur();
         draw();
       });
