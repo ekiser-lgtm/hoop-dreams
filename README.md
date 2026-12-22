@@ -6,8 +6,9 @@ Play online: <https://ekiser-lgtm.github.io/hoop-dreams/>
 
 ## Controls
 
-- **Blue:** WASD to move, IJKL to aim, Q/E to fine-tune aim; hold Space to charge, release to shoot
-- **Orange:** Arrow keys to move, TFGH to aim, U/O to fine-tune aim; hold Enter to charge, release to shoot in 2-player mode
+- **Blue:** WASD to move; I/K aim up/down, J/L left/right; hold Q/E to rotate aim. Hold Space to charge, release to shoot.
+- **Orange:** Arrow keys to move; T/G aim up/down, F/H left/right; hold U/O to rotate aim. Hold Enter to charge, release to shoot in 2-player mode.
+- A small arrow by the ball carrier shows aim direction only.
 - Bump into the ball carrier to steal the ball.
 - Choose **Vs Bot** to play against the computer; select Easy, Medium, or Hard.
 - Choose **Practice** for solo play with unlimited time; the ball returns after each basket. Use **Exit Practice** to return to the menu.

@@ -278,15 +278,15 @@
             <button type="button" class="mode-button" id="mode-practice" aria-pressed="false">Practice</button>
           </div>
           <div class="control-list" id="local-controls">
-            <div class="control"><strong>🔵 Blue player</strong><kbd>W A S D</kbd> move · <kbd>I J K L</kbd> aim<br><kbd>Q / E</kbd> fine aim · hold <kbd>Space</kbd></div>
-            <div class="control"><strong>🟠 Orange player</strong><kbd>Arrow keys</kbd> move · <kbd>T F G H</kbd> aim<br><kbd>U / O</kbd> fine aim · hold <kbd>Enter</kbd></div>
+            <div class="control"><strong>🔵 Blue</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Rotate aim: <kbd>Q / E</kbd> left/right<br>Shoot: hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🟠 Orange</strong>Move: <kbd>↑ ← ↓ →</kbd><br>Aim: <kbd>T</kbd> up, <kbd>F</kbd> left, <kbd>G</kbd> down, <kbd>H</kbd> right<br>Rotate aim: <kbd>U / O</kbd> left/right<br>Shoot: hold <kbd>Enter</kbd></div>
           </div>
           <div class="control-list" id="bot-controls" hidden>
-            <div class="control"><strong>🔵 You</strong><kbd>W A S D</kbd> move · <kbd>I J K L</kbd> aim<br><kbd>Q / E</kbd> fine aim · hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Rotate aim: <kbd>Q / E</kbd> left/right<br>Shoot: hold <kbd>Space</kbd></div>
             <div class="control"><strong>🟠 Bot</strong>Aims at the hoop and charges shots automatically</div>
           </div>
           <div class="control-list" id="practice-controls" hidden>
-            <div class="control"><strong>🔵 You</strong><kbd>W A S D</kbd> move · <kbd>I J K L</kbd> aim<br><kbd>Q / E</kbd> fine aim · hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Rotate aim: <kbd>Q / E</kbd> left/right<br>Shoot: hold <kbd>Space</kbd></div>
             <div class="control"><strong>🏀 Practice</strong>No opponent · unlimited time<br>Keep shooting and chase rebounds</div>
           </div>
           <label class="difficulty-control" id="difficulty-control" hidden>
@@ -297,14 +297,14 @@
               <option value="hard">Hard</option>
             </select>
           </label>
-          <p id="mode-tip">Aim independently from movement, use Q/E for fine aim, and release Space to shoot!</p>
+          <p id="mode-tip">Aim with the arrow keys shown next to your player; fine-tune with Q/E, then hold and release Space.</p>
           <button id="start">Start 1v1</button>
         </div>
       </div>
     </section>
     <footer>
-      <span>Move and aim independently · Q/E or U/O fine-tunes your aim</span>
-      <span>Hold then release your shoot key · The ball stops after a few bounces 🏀</span>
+      <span>Move separately from aim · Aim arrows show your current direction</span>
+      <span>Q/E or U/O fine-tune · Hold and release your shoot key 🏀</span>
     </footer>
   </main>
 
@@ -512,6 +512,31 @@
         ctx.fill();
 
         if (state.holder === player) {
+          const aimX = Math.cos(player.facing);
+          const aimY = Math.sin(player.facing);
+          const startX = player.x + aimX * (r + 3);
+          const startY = player.y + aimY * (r + 3);
+          const tipX = player.x + aimX * (r * 2.5);
+          const tipY = player.y + aimY * (r * 2.5);
+          const headLength = r * .5;
+          const headWidth = r * .38;
+          ctx.strokeStyle = "#fff";
+          ctx.fillStyle = "#ffbf45";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.lineTo(tipX - aimX * headLength, tipY - aimY * headLength);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(tipX - aimX * headLength - aimY * headWidth,
+            tipY - aimY * headLength + aimX * headWidth);
+          ctx.lineTo(tipX - aimX * headLength + aimY * headWidth,
+            tipY - aimY * headLength - aimX * headWidth);
+          ctx.closePath();
+          ctx.fill();
+
           ctx.strokeStyle = "#fff8";
           ctx.lineWidth = 2;
           ctx.setLineDash([4, 5]);
@@ -600,10 +625,10 @@
             ? "Practice on your own with no opponent and no timer. Keep shooting and grab your rebounds."
             : "Challenge a friend on the same keyboard. Each player has separate movement and aim keys.";
         modeTip.textContent = againstBot
-          ? "The bot aims at the hoop and charges automatically. Use IJKL to aim and Q/E to fine-tune."
+          ? "The small arrow shows aim direction only. I/K aim up/down, J/L left/right; hold Q/E to rotate."
           : practice
-            ? "Move with WASD, aim with IJKL, and use Q/E to fine-tune. Time is unlimited!"
-            : "Aim independently with IJKL (Blue) or TFGH (Orange); Q/E and U/O fine-tune. Hold, then release to shoot!";
+            ? "The small arrow shows aim direction only. I/K aim up/down, J/L left/right; hold Q/E to rotate."
+            : "Blue: I/K up/down, J/L left/right; Q/E rotate aim. Orange: T/G up/down, F/H left/right; U/O rotate aim.";
         startButton.textContent = againstBot ? "Start vs bot" : practice ? "Start practice" : "Start 1v1";
       }
 
