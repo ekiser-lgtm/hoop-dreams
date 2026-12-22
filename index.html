@@ -278,15 +278,15 @@
             <button type="button" class="mode-button" id="mode-practice" aria-pressed="false">Practice</button>
           </div>
           <div class="control-list" id="local-controls">
-            <div class="control"><strong>🔵 Blue</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Rotate aim: <kbd>Q / E</kbd> left/right<br>Shoot: hold <kbd>Space</kbd></div>
-            <div class="control"><strong>🟠 Orange</strong>Move: <kbd>↑ ← ↓ →</kbd><br>Aim: <kbd>T</kbd> up, <kbd>F</kbd> left, <kbd>G</kbd> down, <kbd>H</kbd> right<br>Rotate aim: <kbd>U / O</kbd> left/right<br>Shoot: hold <kbd>Enter</kbd></div>
+            <div class="control"><strong>🔵 Blue</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>I+L</kbd> up-right.<br>Shoot: hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🟠 Orange</strong>Move: <kbd>↑ ← ↓ →</kbd><br>Aim: <kbd>T</kbd> up, <kbd>F</kbd> left, <kbd>G</kbd> down, <kbd>H</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>T+H</kbd> up-right.<br>Shoot: hold <kbd>Enter</kbd></div>
           </div>
           <div class="control-list" id="bot-controls" hidden>
-            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Rotate aim: <kbd>Q / E</kbd> left/right<br>Shoot: hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>I+L</kbd> up-right.<br>Shoot: hold <kbd>Space</kbd></div>
             <div class="control"><strong>🟠 Bot</strong>Aims at the hoop and charges shots automatically</div>
           </div>
           <div class="control-list" id="practice-controls" hidden>
-            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Rotate aim: <kbd>Q / E</kbd> left/right<br>Shoot: hold <kbd>Space</kbd></div>
+            <div class="control"><strong>🔵 You</strong>Move: <kbd>W A S D</kbd><br>Aim: <kbd>I</kbd> up, <kbd>J</kbd> left, <kbd>K</kbd> down, <kbd>L</kbd> right<br>Hold two aim keys for diagonal, e.g. <kbd>I+L</kbd> up-right.<br>Shoot: hold <kbd>Space</kbd></div>
             <div class="control"><strong>🏀 Practice</strong>No opponent · unlimited time<br>Keep shooting and chase rebounds</div>
           </div>
           <label class="difficulty-control" id="difficulty-control" hidden>
@@ -297,14 +297,14 @@
               <option value="hard">Hard</option>
             </select>
           </label>
-          <p id="mode-tip">Aim with the arrow keys shown next to your player; fine-tune with Q/E, then hold and release Space.</p>
+          <p id="mode-tip">Aim using the separate direction keys; hold two together for diagonal shots.</p>
           <button id="start">Start 1v1</button>
         </div>
       </div>
     </section>
     <footer>
       <span>Move separately from aim · Aim arrows show your current direction</span>
-      <span>Q/E or U/O fine-tune · Hold and release your shoot key 🏀</span>
+      <span>Combine aim keys for diagonals · Hold and release your shoot key 🏀</span>
     </footer>
   </main>
 
@@ -627,8 +627,8 @@
         modeTip.textContent = againstBot
           ? "The small arrow shows aim direction only. I/K aim up/down, J/L left/right; hold Q/E to rotate."
           : practice
-            ? "The small arrow shows aim direction only. I/K aim up/down, J/L left/right; hold Q/E to rotate."
-            : "Blue: I/K up/down, J/L left/right; Q/E rotate aim. Orange: T/G up/down, F/H left/right; U/O rotate aim.";
+            ? "I/K aim up/down, J/L left/right; hold two keys together for diagonals. The arrow shows your aim."
+            : "Blue: I/K up/down, J/L left/right. Orange: T/G up/down, F/H left/right. Combine two aim keys for diagonals.";
         startButton.textContent = againstBot ? "Start vs bot" : practice ? "Start practice" : "Start 1v1";
       }
 
@@ -759,18 +759,13 @@
         movePlayerVector(player, x, y, dt);
       }
 
-      function aimPlayer(player, directions, rotation, dt) {
+      function aimPlayer(player, directions) {
         if (state.holder !== player) return;
         const x = Number(keys.has(directions.right)) - Number(keys.has(directions.left));
         const y = Number(keys.has(directions.down)) - Number(keys.has(directions.up));
         if (x || y) {
           player.aimLocked = true;
           player.facing = Math.atan2(y, x);
-        }
-        const direction = Number(keys.has(rotation.right)) - Number(keys.has(rotation.left));
-        if (direction) {
-          player.aimLocked = true;
-          player.facing += direction * 2.5 * dt;
         }
       }
 
@@ -804,9 +799,7 @@
 
       function updatePlayers(dt) {
         movePlayer(state.p1, { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" }, dt);
-        aimPlayer(state.p1,
-          { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL" },
-          { left: "KeyQ", right: "KeyE" }, dt);
+        aimPlayer(state.p1, { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL" });
         if (state.mode === "practice") {
           if (state.holder) followBall();
           return;
@@ -815,9 +808,7 @@
           updateBot(dt);
         } else {
           movePlayer(state.p2, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }, dt);
-          aimPlayer(state.p2,
-            { up: "KeyT", down: "KeyG", left: "KeyF", right: "KeyH" },
-            { left: "KeyU", right: "KeyO" }, dt);
+          aimPlayer(state.p2, { up: "KeyT", down: "KeyG", left: "KeyF", right: "KeyH" });
         }
         const dx = state.p2.x - state.p1.x;
         const dy = state.p2.y - state.p1.y;
@@ -965,12 +956,12 @@
           event.preventDefault();
         }
         if (state.holder === state.p1) {
-          if (["KeyI", "KeyJ", "KeyK", "KeyL", "KeyQ", "KeyE"].includes(event.code)) {
+          if (["KeyI", "KeyJ", "KeyK", "KeyL"].includes(event.code)) {
             state.p1.aimLocked = true;
           }
           if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) state.p1.aimLocked = false;
         } else if (state.mode === "local" && state.holder === state.p2) {
-          if (["KeyT", "KeyF", "KeyG", "KeyH", "KeyU", "KeyO"].includes(event.code)) {
+          if (["KeyT", "KeyF", "KeyG", "KeyH"].includes(event.code)) {
             state.p2.aimLocked = true;
           }
           if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) state.p2.aimLocked = false;
