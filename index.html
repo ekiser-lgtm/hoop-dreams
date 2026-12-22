@@ -297,13 +297,13 @@
               <option value="hard">Hard</option>
             </select>
           </label>
-          <p id="mode-tip">Aim using the separate direction keys; hold two together for diagonal shots.</p>
+          <p id="mode-tip">Movement never changes aim. Use the separate aim keys; hold two together for diagonal shots.</p>
           <button id="start">Start 1v1</button>
         </div>
       </div>
     </section>
     <footer>
-      <span>Move separately from aim · Aim arrows show your current direction</span>
+      <span>Movement never changes aim · Only aim keys move the direction arrow</span>
       <span>Combine aim keys for diagonals · Hold and release your shoot key 🏀</span>
     </footer>
   </main>
@@ -351,7 +351,7 @@
       function makePlayer(team, x, y, facing) {
         return {
           team, x, y, vx: 0, vy: 0, facing, r: Math.max(14, state.width * .024),
-          charging: false, charge: 0, aimLocked: false
+          charging: false, charge: 0
         };
       }
 
@@ -625,10 +625,10 @@
             ? "Practice on your own with no opponent and no timer. Keep shooting and grab your rebounds."
             : "Challenge a friend on the same keyboard. Each player has separate movement and aim keys.";
         modeTip.textContent = againstBot
-          ? "The small arrow shows aim direction only. I/K aim up/down, J/L left/right; hold Q/E to rotate."
+          ? "Movement never changes aim. I/K aim up/down, J/L left/right; combine two keys for diagonals."
           : practice
-            ? "I/K aim up/down, J/L left/right; hold two keys together for diagonals. The arrow shows your aim."
-            : "Blue: I/K up/down, J/L left/right. Orange: T/G up/down, F/H left/right. Combine two aim keys for diagonals.";
+            ? "Movement never changes aim. I/K aim up/down, J/L left/right; combine two keys for diagonals."
+            : "Movement never changes aim. Blue uses IJKL; Orange uses TFGH. Combine two aim keys for diagonals.";
         startButton.textContent = againstBot ? "Start vs bot" : practice ? "Start practice" : "Start 1v1";
       }
 
@@ -637,7 +637,6 @@
           if (!contender) continue;
           contender.charging = false;
           contender.charge = 0;
-          contender.aimLocked = false;
         }
         state.holder = player;
         state.ball.air = false;
@@ -740,7 +739,6 @@
         if (length) {
           x /= length;
           y /= length;
-          if (!player.aimLocked) player.facing = Math.atan2(y, x);
         }
         const possessionBoost = player === state.holder ? 1.12 : 1;
         const difficultyBoost = state.mode === "bot" && player === state.p2
@@ -763,10 +761,7 @@
         if (state.holder !== player) return;
         const x = Number(keys.has(directions.right)) - Number(keys.has(directions.left));
         const y = Number(keys.has(directions.down)) - Number(keys.has(directions.up));
-        if (x || y) {
-          player.aimLocked = true;
-          player.facing = Math.atan2(y, x);
-        }
+        if (x || y) player.facing = Math.atan2(y, x);
       }
 
       function updateBot(dt) {
@@ -955,17 +950,6 @@
         if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
           event.preventDefault();
         }
-        if (state.holder === state.p1) {
-          if (["KeyI", "KeyJ", "KeyK", "KeyL"].includes(event.code)) {
-            state.p1.aimLocked = true;
-          }
-          if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(event.code)) state.p1.aimLocked = false;
-        } else if (state.mode === "local" && state.holder === state.p2) {
-          if (["KeyT", "KeyF", "KeyG", "KeyH"].includes(event.code)) {
-            state.p2.aimLocked = true;
-          }
-          if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) state.p2.aimLocked = false;
-        }
         keys.add(event.code);
         if (event.repeat || !state.playing) return;
         if (event.code === "Space") startCharging(state.p1);
@@ -983,7 +967,6 @@
           if (!player) continue;
           player.charging = false;
           player.charge = 0;
-          player.aimLocked = false;
         }
       });
 
