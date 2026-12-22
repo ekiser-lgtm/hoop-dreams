@@ -518,6 +518,17 @@
         if (callout) showMessage(callout);
       }
 
+      function resetPlayersAfterBasket(nextHolder) {
+        state.p1.x = state.width * .24;
+        state.p1.y = state.height * .5;
+        state.p1.facing = 0;
+        state.p2.x = state.width * .76;
+        state.p2.y = state.height * .5;
+        state.p2.facing = Math.PI;
+        keys.clear();
+        setPossession(nextHolder);
+      }
+
       function shoot(player) {
         if (!state.playing || state.holder !== player) {
           if (state.playing) showMessage(state.holder ? "Get the ball first!" : "Go grab the ball!");
@@ -555,12 +566,12 @@
           state.score1 += points;
           p1ScoreEl.textContent = state.score1;
           showMessage(`BLUE SCORES! +${points}`);
-          setPossession(state.p2);
+          resetPlayersAfterBasket(state.p2);
         } else {
           state.score2 += points;
           p2ScoreEl.textContent = state.score2;
           showMessage(`ORANGE SCORES! +${points}`);
-          setPossession(state.p1);
+          resetPlayersAfterBasket(state.p1);
         }
       }
 
@@ -571,7 +582,7 @@
           y /= length;
           player.facing = Math.atan2(y, x);
         }
-        const speed = state.width * .42 * speedFactor;
+        const speed = state.width * .34 * speedFactor;
         player.x += x * speed * dt;
         player.y += y * speed * dt;
         player.x = Math.max(state.width * .035 + player.r, Math.min(state.width * .965 - player.r, player.x));
