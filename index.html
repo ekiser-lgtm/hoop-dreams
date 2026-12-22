@@ -575,14 +575,15 @@
         }
       }
 
-      function movePlayerVector(player, x, y, dt, speedFactor = 1) {
+      function movePlayerVector(player, x, y, dt) {
         const length = Math.hypot(x, y);
         if (length) {
           x /= length;
           y /= length;
           player.facing = Math.atan2(y, x);
         }
-        const speed = state.width * .34 * speedFactor;
+        const possessionBoost = player === state.holder ? 1.12 : 1;
+        const speed = state.width * .34 * possessionBoost;
         player.x += x * speed * dt;
         player.y += y * speed * dt;
         player.x = Math.max(state.width * .035 + player.r, Math.min(state.width * .965 - player.r, player.x));
@@ -603,7 +604,7 @@
             x: target.x + state.width * .5,
             y: state.p1.y >= state.height * .5 ? state.height * .32 : state.height * .68
           };
-          movePlayerVector(bot, attackSpot.x - bot.x, attackSpot.y - bot.y, dt, .86);
+          movePlayerVector(bot, attackSpot.x - bot.x, attackSpot.y - bot.y, dt);
           if (Math.hypot(attackSpot.x - bot.x, attackSpot.y - bot.y) < state.width * .035 &&
               state.elapsed >= state.botShotReady) {
             state.botShotReady = state.elapsed + 1.5;
@@ -613,7 +614,7 @@
         }
 
         const target = state.holder === state.p1 ? state.p1 : state.ball;
-        movePlayerVector(bot, target.x - bot.x, target.y - bot.y, dt, state.ball.air ? .96 : .88);
+        movePlayerVector(bot, target.x - bot.x, target.y - bot.y, dt);
       }
 
       function updatePlayers(dt) {
@@ -658,6 +659,25 @@
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
 
+        const leftWall = state.width * .025 + ball.r;
+        const rightWall = state.width * .975 - ball.r;
+        const topWall = state.height * .06 + ball.r;
+        const bottomWall = state.height * .94 - ball.r;
+        if (ball.x < leftWall) {
+          ball.x = leftWall;
+          ball.vx = Math.abs(ball.vx) * .82;
+        } else if (ball.x > rightWall) {
+          ball.x = rightWall;
+          ball.vx = -Math.abs(ball.vx) * .82;
+        }
+        if (ball.y < topWall) {
+          ball.y = topWall;
+          ball.vy = Math.abs(ball.vy) * .82;
+        } else if (ball.y > bottomWall) {
+          ball.y = bottomWall;
+          ball.vy = -Math.abs(ball.vy) * .82;
+        }
+
         const defender = ball.shooter === state.p1 ? state.p2 : state.p1;
         if (Math.hypot(ball.x - defender.x, ball.y - defender.y) < defender.r + ball.r) {
           setPossession(defender, defender === state.p1 ? "BLUE BLOCKS IT!" : "ORANGE BLOCKS IT!");
@@ -678,13 +698,6 @@
           }
         }
 
-        if (ball.x < -ball.r || ball.x > state.width + ball.r ||
-            ball.y < -ball.r || ball.y > state.height + ball.r) {
-          ball.air = false;
-          ball.x = Math.max(state.width * .08, Math.min(state.width * .92, ball.x));
-          ball.y = Math.max(state.height * .1, Math.min(state.height * .9, ball.y));
-          showMessage("OUT OF BOUNDS — GET THE BALL!");
-        }
       }
 
       function endGame() {
